@@ -12,8 +12,8 @@ export interface Source {
   range?: string;         // export only these columns (big tabs)
   keys: string[];         // header names matched against the query; the header row is the first of the top 5 rows containing one
   prefix?: string[];      // key headers matched from the start only, so a short style code doesn't hit the middle of a 10-digit order number (other keys match anywhere)
-  lazy?: boolean;         // only fetched once the query looks like an order number
-  so?: string;            // lazy tabs: Sales Order prefix they hold, so an order search only fetches its own file (unknown prefix: fetch all)
+  soOnly?: boolean;       // loaded with the rest, but only counted for SO / CM# queries: CM# matches anywhere, so style codes would hit it
+  so?: string;            // soOnly tabs: Sales Order prefix they hold, so an order search only waits on its own file (unknown prefix: all)
   meta?: string[];        // summary columns, overrides META
   short?: string;         // shortfall column, overrides COLS.short
   attach?: { to: string; on: string[] }; // not searched itself: its rows show inside the short rows of source `to`, where columns `on` equal `keys` (same order)
@@ -41,17 +41,17 @@ export const SOURCES: Source[] = [
   { key: 'chitiet', group: 'candoi', name: 'Chi tiết (VB-OS-TL)', id: F7, gid: '453720443', tab: 'CHITIET', keys: ['Sales Order'], prefix: ['Sales Order'] },
   // CANDOI is ~9MB even cut to columns B:W
   { key: 'candoi', group: 'candoi', name: 'Cân đối (VB-OS-TL)', id: F7, gid: '1184735147', tab: 'CANDOI', range: 'B1:W', keys: ['Sales Order', 'CM#'], prefix: ['Sales Order'],
-    lazy: true, so: '322', meta: ['Material', 'CM#', 'Sales Order'] },
+    soOnly: true, so: '322', meta: ['Material', 'CM#', 'Sales Order'] },
   // In-transit material for CANDOI shortfalls; A:AO ends at "Mua hàng phản hồi" (~2.8MB)
   { key: 'tdv', group: 'candoi', name: 'Hàng trên đường về', id: F8, gid: '491317618', tab: 'CÂN ĐỐI TĐV', range: 'A1:AO', keys: ['SO', 'CM#'],
-    lazy: true, so: '322', attach: { to: 'candoi', on: ['Sales Order', 'CM#'] } },
+    soOnly: true, so: '322', attach: { to: 'candoi', on: ['Sales Order', 'CM#'] } },
   // Same layout for Coach / Kate Spade (SO 321…), but the shortfall column is "+/-"; CANDOI is ~12.6MB even cut to B:W
   { key: 'chitiet-ck', group: 'candoi', name: 'Chi tiết (CH-KS)', id: F9, gid: '1885388257', tab: 'CHITIET', keys: ['Sales Order'], prefix: ['Sales Order'] },
   { key: 'candoi-ck', group: 'candoi', name: 'Cân đối (CH-KS)', id: F9, gid: '882315447', tab: 'CANDOI', range: 'B1:W', keys: ['Sales Order', 'CM#'], prefix: ['Sales Order'],
-    lazy: true, so: '321', meta: ['Material', 'CM#', 'Sales Order'], short: '+/-' },
+    soOnly: true, so: '321', meta: ['Material', 'CM#', 'Sales Order'], short: '+/-' },
   // A:AQ ends at "Mua hàng phản hồi" (~6.2MB)
   { key: 'tdv-ck', group: 'candoi', name: 'Hàng trên đường về (CH-KS)', id: F10, gid: '491317618', tab: 'CANDOITĐV', range: 'A1:AQ', keys: ['so', 'CM#'],
-    lazy: true, so: '321', attach: { to: 'candoi-ck', on: ['Sales Order', 'CM#'] } },
+    soOnly: true, so: '321', attach: { to: 'candoi-ck', on: ['Sales Order', 'CM#'] } },
 ];
 
 // Style images: tab H.ANH lists Drive files in blocks of "Tên" (KP221.jpg) + "ID Tập" (Drive file id).
@@ -79,4 +79,4 @@ export const COLS = {
 export const FAIL = /reject|không đạt/i, PASS = /^approv(al|ed)$|^ok$|^đạt$|^đã duyệt$/i;
 export const PAGE = 30;
 export const isOrderNo = (q: string) => /^\d{7,}$/.test(q);
-export const isCm = (q: string) => /^[A-Z]+-.{2,}/.test(q); // "H-VB30373": CM# of a CANDOI row, its SO is unknown so every lazy tab is fetched
+export const isCm = (q: string) => /^[A-Z]+-.{2,}/.test(q); // "H-VB30373": CM# of a CANDOI row

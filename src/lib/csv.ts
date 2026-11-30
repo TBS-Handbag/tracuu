@@ -1,6 +1,7 @@
 // Fetching sheet tabs as CSV, with a short IndexedDB cache and retries.
 
-const RETRY_WAIT = [3000, 8000, 15000], CACHE_MS = 3 * 60 * 1000, STALE_MS = 24 * 60 * 60 * 1000, MAX_CONCURRENT = 3;
+const RETRY_WAIT = [3000, 8000, 15000], CACHE_MS = 3 * 60 * 1000, STALE_MS = 24 * 60 * 60 * 1000, MAX_CONCURRENT = 3,
+      TIMEOUT_MS = 60 * 1000; // Google's export sometimes hangs for minutes on big ranges; without it the tab stays 'loading' forever
 
 interface Tab { id: string; gid: string; tab?: string; range?: string }
 
@@ -72,7 +73,7 @@ export async function fetchCSV(t: Tab, opts: { force?: boolean; onRetry?: (attem
     let err: unknown, retryable = true;
     try {
       const r = await withSlot(async () => {
-        const res = await fetch(`https://docs.google.com/spreadsheets/d/${t.id}/export?format=csv&gid=${gid}${t.range ? '&range=' + t.range : ''}`, { cache: 'no-store' });
+        const res = await fetch(`https://docs.google.com/spreadsheets/d/${t.id}/export?format=csv&gid=${gid}${t.range ? '&range=' + t.range : ''}`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
         return res.ok ? { ok: true as const, text: await res.text() } : { ok: false as const, status: res.status };
       });
       if (r.ok) {
@@ -87,7 +88,10 @@ export async function fetchCSV(t: Tab, opts: { force?: boolean; onRetry?: (attem
       }
       err = new Error('HTTP ' + r.status);
       retryable = r.status === 429 || r.status >= 500; // other 4xx (sheet made private, deleted) won't fix itself
-    } catch (e) { err = e; } // network error, incl. a 429 hidden by missing CORS headers
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'TimeoutError') throw new Error(`quá ${TIMEOUT_MS / 1000} giây không tải xong`); // a hang won't clear in seconds: fail now, Reload tries again
+      err = e; // network error, incl. a 429 hidden by missing CORS headers
+    }
     if (!retryable || attempt >= RETRY_WAIT.length) throw err;
     opts.onRetry?.(attempt + 1, RETRY_WAIT.length);
     await new Promise(r => setTimeout(r, RETRY_WAIT[attempt] * (0.8 + Math.random() * 0.4))); // jitter so the office doesn't retry in lockstep

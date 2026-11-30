@@ -63,6 +63,15 @@ main { padding: 6px 0 48px; }
 .warn { color: var(--fail); font-size: 14px; margin: 8px 0; }
 
 .recent { margin: 18px 0; }
+.help { margin: 24px 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.help summary { padding: 12px 14px; font-weight: 700; color: var(--navy); cursor: pointer; }
+.help summary:focus-visible { outline: 3px solid var(--navy); outline-offset: -3px; border-radius: var(--radius); }
+.help > div { padding: 0 14px 6px; border-top: 1px solid var(--line); }
+.help h3 { margin: 14px 0 6px; font-size: 15px; }
+.help ul { margin: 0 0 8px; padding-left: 20px; }
+.help li { margin: 4px 0; }
+.help kbd { font: inherit; font-weight: 700; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; }
+.help .tag { font-weight: 700; color: var(--tag); }
 .recent p { margin: 0 0 8px; color: var(--ink-2); }
 .recent button {
   font-weight: 600; font-size: 15px; line-height: 1; color: var(--navy); background: var(--surface);

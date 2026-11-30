@@ -8,6 +8,7 @@ import { linkIndex, search } from '@/lib/search';
 import type { Sheet } from '@/lib/sheets';
 import { norm } from '@/lib/text';
 import GroupFilters, { type GroupFilter } from './GroupFilters';
+import Help from './Help';
 import ResultGroup from './ResultGroup';
 import SearchBar from './SearchBar';
 
@@ -20,7 +21,7 @@ const syncUrl = (raw: string) => {
 const time = (t: number) => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 
 export default function Lookup() {
-  const { tabs, images, loading, progress, retry, reload, want } = useSheets();
+  const { tabs, images, loading, progress, retry, reload } = useSheets();
   const [raw, setRaw] = useState('');       // what's in the box
   const [q, setQ] = useState('');           // norm()-ed, debounced: what we search for
   const [group, setGroup] = useState<GroupFilter>('all');
@@ -49,11 +50,6 @@ export default function Lookup() {
     const t = setTimeout(() => { setQ(norm(raw)); syncUrl(raw); }, 150);
     return () => clearTimeout(t);
   }, [raw]);
-  useEffect(() => {
-    if (!isOrderNo(q) && !isCm(q)) return;
-    const lazy = SOURCES.filter(s => s.lazy), own = isOrderNo(q) ? lazy.filter(s => s.so && q.startsWith(s.so)) : [];
-    (own.length ? own : lazy).forEach(want); // a prefix no tab claims yet: fetch them all rather than miss rows
-  }, [q, want]);
   useEffect(() => { if (q.length < 2) setRecent(getRecent()); }, [q]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,26 +59,32 @@ export default function Lookup() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  const soQuery = isOrderNo(q) || isCm(q);
+  const active = useMemo(() => {
+    const own = isOrderNo(q) ? SOURCES.filter(s => s.so && q.startsWith(s.so)) : [];
+    return SOURCES.filter(s => !s.soOnly || (soQuery && (!own.length || own.includes(s)))); // a prefix no tab claims: use them all rather than miss rows
+  }, [q, soQuery]);
   const sheets = useMemo(() => SOURCES.flatMap(s => tabs[s.key]?.sheet || []) as Sheet[], [tabs]);
-  const results = useMemo(() => q.length >= 2 ? search(sheets, q) : [], [sheets, q]);
+  const results = useMemo(() => q.length >= 2 ? search(sheets.filter(s => active.includes(s.src)), q) : [], [sheets, active, q]);
   const links = useMemo(() => linkIndex(sheets), [sheets]);
   const total = results.reduce((n, x) => n + x.hits.length, 0);
 
-  // Every eager tab already shows cached data: the running load is a background refresh, results are complete.
-  const refreshing = loading && SOURCES.every(s => s.lazy || tabs[s.key]?.sheet);
+  // Every tab this query uses already has data: the running load is a background refresh, results are complete.
+  const refreshing = loading && active.every(s => tabs[s.key]?.sheet);
   const busy = loading && !refreshing;
   latest.current = { total, loading: busy };
 
   const inGroup = (g: string) => group === 'all' || g === group;
   const visible = results.filter(x => inGroup(x.sheet.src.group));
   const visibleTotal = visible.reduce((n, x) => n + x.hits.length, 0);
-  const failed = SOURCES.filter(s => tabs[s.key]?.error && inGroup(s.group));
-  const lazyBusy = SOURCES.filter(s => s.lazy && tabs[s.key]?.pending && inGroup(s.group));
+  const failed = (q.length >= 2 ? active : SOURCES).filter(s => tabs[s.key]?.error && inGroup(s.group)); // while searching, only tabs this query reads
   const counts = q.length >= 2
     ? Object.fromEntries(GROUPS.map(([g]) => [g, results.filter(x => g === 'all' || x.sheet.src.group === g).reduce((n, x) => n + x.hits.length, 0)])) as Record<GroupFilter, number>
     : null;
 
-  const sync = retry || (busy
+  // The header tracks every tab: a tab still missing on first load isn't a background refresh, whatever the query.
+  const firstLoad = loading && !SOURCES.every(s => tabs[s.key]?.sheet);
+  const sync = retry || (firstLoad
     ? `Đang tải ${progress.loaded}/${progress.total} bảng…`
     : `${refreshing ? 'Đang cập nhật · ' : ''}${sheets.reduce((n, s) => s.src.attach ? n : n + s.rows.length, 0).toLocaleString('vi-VN')} dòng, cập nhật ${time(Math.min(...sheets.map(s => s.at), Date.now()))}`); // oldest tab, so cached data doesn't look fresher than it is
 
@@ -114,12 +116,12 @@ export default function Lookup() {
                 {recent.map(r => <button key={r} type="button" onClick={() => { setQuery(r); inputRef.current?.focus(); }}>{r}</button>)}
               </div>
             )}
+            <Help />
           </>
         ) : (
           <>
             {visible.length > 0 && busy && <p className="note">Đang tải {progress.loaded}/{progress.total} bảng, kết quả có thể chưa đủ.</p>}
-            {visible.length > 0 && !busy && lazyBusy.length > 0 && <p className="note">Đang tải {lazyBusy.map(s => s.name).join(', ')}, kết quả có thể chưa đủ.</p>}
-            {!visible.length && (busy || lazyBusy.length
+            {!visible.length && (busy
               ? <p className="note">Đang tải dữ liệu, chờ chút…</p>
               : <p className="note">Không có mã nào chứa “{raw.trim()}”{group !== 'all' ? ' trong nhóm này. Thử chọn Tất cả.' : '. Kiểm tra lại mã, hoặc gõ ngắn hơn.'}</p>)}
             {visible.map(r => (

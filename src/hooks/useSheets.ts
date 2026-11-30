@@ -7,19 +7,18 @@ import { loadError, loadImages, loadSheet, type Sheet } from '@/lib/sheets';
 
 export interface TabState { sheet?: Sheet; error?: string; pending?: boolean }
 
-/** Loads every non-lazy tab on mount; lazy tabs load on want(). */
+/** Loads every tab on mount. */
 export function useSheets() {
   const [tabs, setTabs] = useState<Record<string, TabState>>({});
   const [images, setImages] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState({ loaded: 0, total: 0 });
   const [retry, setRetry] = useState<string | null>(null);
-  const wanted = useRef(new Set<string>());
   const inFlight = useRef(new Map<string, Promise<void>>());
 
   const patch = (key: string, p: TabState) => setTabs(t => ({ ...t, [key]: { ...t[key], ...p } }));
 
-  // A tab already being fetched (e.g. a lazy tab when Reload is hit) shares that fetch instead of starting a second one.
+  // A tab already being fetched shares that fetch instead of starting a second one.
   const loadOne = useCallback((src: Source, force?: boolean) => {
     const running = inFlight.current.get(src.key);
     if (running) return running;
@@ -33,22 +32,14 @@ export function useSheets() {
   }, []);
 
   const reload = useCallback(async (force?: boolean) => {
-    const list = SOURCES.filter(s => !s.lazy || wanted.current.has(s.key));
     let loaded = 0;
     setLoading(true);
-    setProgress({ loaded, total: list.length });
+    setProgress({ loaded, total: SOURCES.length });
     loadImages(force, setImages).then(setImages).catch(() => {}); // images are a nice-to-have: without them the lookup still works
-    await Promise.all(list.map(src => loadOne(src, force).then(() => {
-      setProgress({ loaded: ++loaded, total: list.length });
+    await Promise.all(SOURCES.map(src => loadOne(src, force).then(() => {
+      setProgress({ loaded: ++loaded, total: SOURCES.length });
     })));
     setLoading(false);
-  }, [loadOne]);
-
-  /** Fetch a lazy tab the first time a query needs it; it then stays in the reload cycle. */
-  const want = useCallback((src: Source) => {
-    if (wanted.current.has(src.key)) return;
-    wanted.current.add(src.key);
-    loadOne(src);
   }, [loadOne]);
 
   useEffect(() => {
@@ -56,5 +47,5 @@ export function useSheets() {
     pruneCache([...SOURCES, IMG_SRC]);
   }, [reload]);
 
-  return { tabs, images, loading, progress, retry, reload, want };
+  return { tabs, images, loading, progress, retry, reload };
 }
