@@ -109,7 +109,6 @@ export default function Lookup() {
         {failed.length > 0 && <p className="warn">Không tải được {failed.map(s => s.name).join(', ')}, kết quả có thể thiếu. Bấm Tải lại để thử lại.</p>}
         {q.length < 2 ? (
           <>
-            <p className="note">Gõ mã style (vd. CDT65, 28464), mã vật tư CM# (vd. H-VB30373) hoặc số phiếu Sales Order (vd. 3220082980). Gõ một phần mã cũng được.</p>
             {recent.length > 0 && (
               <div className="recent">
                 <p>Tra gần đây</p>
