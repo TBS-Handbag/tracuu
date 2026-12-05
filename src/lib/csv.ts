@@ -47,8 +47,8 @@ export const pruneCache = (tabs: Tab[]) => idb('readonly', s => s.getAllKeys()).
 /** htmlview lists every tab as {name: "CHITIET", pageUrl: "...", gid: "386902746"}. */
 async function lookupGid(t: Tab): Promise<string | undefined> {
   try {
-    const html = await withSlot(async () => (await fetch(`https://docs.google.com/spreadsheets/d/${t.id}/htmlview`, { cache: 'no-store' })).text());
-    const gid = html.match(new RegExp(`name: "${t.tab}", pageUrl: "[^"]*", gid: "(\\d+)"`))?.[1];
+    const html = await withSlot(async () => (await fetch(`https://docs.google.com/spreadsheets/d/${t.id}/htmlview`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) })).text());
+    const gid = html.match(new RegExp(`name: "${t.tab!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}", pageUrl: "[^"]*", gid: "(\\d+)"`))?.[1];
     return gid && gid !== t.gid ? gid : undefined;
   } catch { return undefined; }
 }

@@ -29,8 +29,8 @@ export default function HitRow({ sheet, link, hit: { row, k, id }, q, image, ope
   const { rows: transit, shared } = link && tone === 'fail' ? linkedRows(link, sheet, row) : { rows: [], shared: 0 };
   const tCols = link ? COLS.transit.map(h => link.sheet.headers.indexOf(h)).filter(i => i >= 0) : [];
   const tKey = new Set(link ? COLS.transitKey.map(h => link.sheet.headers.indexOf(h)).filter(i => i >= 0) : []);
-  // Date of each in-transit row, labelled with its real column: CH-KS often leaves Delivery Date blank but fills Ngày eta
-  const tDate = ['Delivery Date', 'Ngày eta'].map(h => link?.sheet.headers.indexOf(h) ?? -1).filter(i => i >= 0);
+  // Date of each in-transit row, labelled with its real column
+  const tDate = COLS.transitDate.map(h => link?.sheet.headers.indexOf(h) ?? -1).filter(i => i >= 0);
   const dates = [...new Set(transit.flatMap(r => {
     const i = tDate.find(i => clean(r[i] || ''));
     return i === undefined ? [] : [`${link!.sheet.headers[i]}\t${clean(r[i])}`];

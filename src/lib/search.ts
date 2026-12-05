@@ -1,6 +1,7 @@
-import { FAIL, PASS } from './config';
+// .ts extensions: `node --test` runs these files directly, and Node needs the full path.
+import { FAIL, PASS, SOURCES, isCm, isOrderNo, type Source } from './config.ts';
 import type { Sheet } from './sheets';
-import { clean, norm } from './text';
+import { clean, norm } from './text.ts';
 
 export type Tone = 'pass' | 'fail' | 'wait' | '';
 
@@ -29,6 +30,12 @@ export function imageOf(images: Map<string, string>, s: Sheet, row: string[], k:
     const base = t.split('-')[0];
     if (base.length >= 4 && images.has(base)) return images.get(base); // >= 4: CM# like "W-VB31624" must not match an image named "W"
   }
+}
+
+/** Tabs a norm()-ed query reads: soOnly tabs only for SO / CM# queries, and for an SO only the tabs holding its prefix. */
+export function activeSources(q: string): Source[] {
+  const own = isOrderNo(q) ? SOURCES.filter(s => s.so && q.startsWith(s.so)) : [];
+  return SOURCES.filter(s => !s.soOnly || ((isOrderNo(q) || isCm(q)) && (!own.length || own.includes(s)))); // a prefix no tab claims: use them all rather than miss rows
 }
 
 /** `q` must already be norm()-ed. Sheets and rows with an approved status come first. */

@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSheets } from '@/hooks/useSheets';
-import { GROUPS, PAGE, SOURCES, isCm, isOrderNo } from '@/lib/config';
+import { GROUPS, PAGE, SOURCES } from '@/lib/config';
 import { getRecent, saveRecent } from '@/lib/recent';
-import { linkIndex, search } from '@/lib/search';
+import { activeSources, linkIndex, search } from '@/lib/search';
 import type { Sheet } from '@/lib/sheets';
 import { norm } from '@/lib/text';
 import GroupFilters, { type GroupFilter } from './GroupFilters';
@@ -59,11 +59,7 @@ export default function Lookup() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const soQuery = isOrderNo(q) || isCm(q);
-  const active = useMemo(() => {
-    const own = isOrderNo(q) ? SOURCES.filter(s => s.so && q.startsWith(s.so)) : [];
-    return SOURCES.filter(s => !s.soOnly || (soQuery && (!own.length || own.includes(s)))); // a prefix no tab claims: use them all rather than miss rows
-  }, [q, soQuery]);
+  const active = useMemo(() => activeSources(q), [q]);
   const sheets = useMemo(() => SOURCES.flatMap(s => tabs[s.key]?.sheet || []) as Sheet[], [tabs]);
   const results = useMemo(() => q.length >= 2 ? search(sheets.filter(s => active.includes(s.src)), q) : [], [sheets, active, q]);
   const links = useMemo(() => linkIndex(sheets), [sheets]);

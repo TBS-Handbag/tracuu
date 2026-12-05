@@ -68,6 +68,7 @@ export const COLS = {
   late: ['Tính Ontime/Late', 'Ontime', 'KQ Ontime'],                  // adds a "trễ" note
   short: 'THIẾU MH',                                                   // CANDOI: "-" = enough material, anything else is the shortfall
   transit: ['Tổng trên đường về', 'Đáp ứng MH', 'PO', 'NCU', 'Transport method', 'ETD', 'Delivery Date', 'Ngày eta', 'Tuần ETA', 'Material Issue', 'NV Mua hàng', 'Mua hàng phản hồi'],
+  transitDate: ['Delivery Date', 'Ngày eta'],                          // first filled one dates an in-transit row: CH-KS often leaves Delivery Date blank
   transitKey: ['Delivery Date', 'Ngày eta', 'Tuần ETA', 'Material Issue', 'Mua hàng phản hồi'],
   pinned: {
     coach: ['PA DUYỆT – PD VN/China', 'KHU VỰC MAY PA', 'Tính Ontime/Late', 'PA NOTE'],
